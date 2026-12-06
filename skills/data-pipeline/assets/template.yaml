@@ -1,0 +1,29 @@
+name: my_pipeline
+
+sources:
+  main:
+    path: data/input.csv          # relative to this file
+    # format: csv                 # inferred from extension if omitted
+    # options: {dtype: {id: str}} # passed to the pandas reader
+
+# input: main                     # defaults to the first source
+
+transforms:
+  - op: strip
+  - op: cast
+    columns: {id: str}
+  # - op: filter
+  #   expr: "amount > 0"
+  # - op: dedupe
+  #   columns: [id]
+
+validations:
+  - {check: row_count, min: 1}
+  - {check: not_null, column: id}
+  - {check: unique, column: id}
+
+# on_validation_error: fail       # or: continue (writes targets anyway)
+
+targets:
+  - path: out/output.csv
+    mode: overwrite

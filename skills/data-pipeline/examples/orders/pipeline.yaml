@@ -1,0 +1,53 @@
+name: monthly_customer_revenue
+
+sources:
+  orders:
+    path: orders.csv
+    options: {dtype: {customer_id: str}}
+  customers:
+    path: customers.csv
+
+input: orders            # the frame the transforms start from
+
+transforms:
+  - op: strip            # trim whitespace in all text columns
+  - op: strip
+    columns: [status]
+    case: lower
+  - op: cast
+    columns: {order_id: int, amount: float, order_date: datetime}
+  - op: dedupe
+    columns: [order_id]
+  - op: filter
+    name: completed_with_amount
+    expr: "status == 'complete' and amount.notna()"
+  - op: join
+    with: customers
+    on: customer_id
+    how: left
+    validate: many_to_one
+  - op: strip            # customers.csv has untrimmed names
+    columns: [name]
+  - op: derive
+    columns:
+      month: "order_date.dt.strftime('%Y-%m')"
+  - op: aggregate
+    group_by: [customer_id, name, region, month]
+    metrics:
+      orders: count()
+      revenue: sum(amount)
+  - op: sort
+    by: [month, customer_id]
+
+validations:
+  - {check: row_count, min: 1}
+  - {check: columns, columns: [customer_id, month, orders, revenue]}
+  - {check: unique, columns: [customer_id, month]}
+  - {check: not_null, column: name}
+  - {check: range, column: revenue, min: 0}
+  - {check: allowed_values, column: region, values: [EU, US], severity: warn}
+
+targets:
+  - path: out/monthly_revenue.csv
+  - path: out/warehouse.db
+    table: monthly_revenue

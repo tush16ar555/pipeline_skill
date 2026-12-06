@@ -1,0 +1,4 @@
+pandas>=2.0
+pyyaml>=6.0
+# optional: pyarrow (Parquet), openpyxl (Excel)
+# dev: pytest
